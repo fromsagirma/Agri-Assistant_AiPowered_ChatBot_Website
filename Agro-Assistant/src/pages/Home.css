@@ -1,0 +1,7 @@
+.home {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #080c12 0%, #0d1219 40%, #141b26 75%, #1a2232 100%);
+  display: block;
+  align-items: center;
+  justify-content: center;
+}

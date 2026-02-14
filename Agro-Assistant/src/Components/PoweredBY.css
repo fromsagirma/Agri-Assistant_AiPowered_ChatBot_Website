@@ -1,0 +1,30 @@
+.powered {
+  padding: 3rem 0 5rem;
+}
+
+.powered-inner {
+  width: 80%;
+  margin: 0 auto;
+  text-align: center;
+  background: rgba(20, 27, 38, 0.7);
+  padding: 2.5rem 1rem;
+  border-radius: 20px;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.tech-list {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.tech-list span {
+  background: rgba(30, 42, 58, 0.8);
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  color: #b8c4d6;
+}

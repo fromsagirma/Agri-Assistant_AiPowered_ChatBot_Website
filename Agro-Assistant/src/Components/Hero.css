@@ -1,0 +1,127 @@
+.hero {
+  padding: 4rem 0;
+  color: #ffffff;
+}
+
+.hero-inner {
+  width: 80%;
+  margin: 0 auto;
+
+  display: flex;
+  flex-direction: column; /* mobile first */
+  gap: 2rem;
+  align-items: center;
+  text-align: center;
+}
+
+/* Logo placeholder */
+
+/* Logo - circle */
+.hero-logo img {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  margin-bottom: 1.5rem;
+  border-radius: 50%;
+}
+
+/* .logo-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #1f2f3f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7fbf7f;
+  font-weight: bold;
+} */
+
+/* Title */
+.hero-title {
+  font-size: 2.2rem;
+  margin-bottom: 1rem;
+}
+
+/* Text */
+.hero-text {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #cfd8e3;
+  max-width: 700px;
+}
+/* Content */
+.hero-content h1 {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+}
+
+.hero-content p {
+  color: #cfd8e3;
+  line-height: 1.6;
+}
+
+/* Buttons - 50px below logo/text block */
+.hero-buttons {
+  margin-top: 50px; /* 👈 exactly what you asked */
+}
+
+.hero-buttons .btn {
+  display: inline-block;
+  margin: 0.5rem;
+  padding: 0.9rem 2rem;
+  border-radius: 12px;
+  font-weight: bold;
+  text-decoration: none;
+  font-size: 1.5rem;
+}
+
+/* Button styles - accent on blue-black theme */
+.hero-buttons .primary {
+  background: linear-gradient(180deg, #1e3a5f 0%, #2a4a73 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 12px rgba(30, 58, 95, 0.4);
+}
+
+.hero-buttons .secondary {
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  background: transparent;
+}
+
+.hero-buttons .secondary:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Fade-in animation */
+.fade-in {
+  animation: fadeIn 1s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Desktop */
+@media (min-width: 768px) {
+  .hero-title {
+    font-size: 3rem;
+  }
+
+  .hero-logo img {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+  }
+
+  .hero-text {
+    font-size: 1.1rem;
+  }
+}

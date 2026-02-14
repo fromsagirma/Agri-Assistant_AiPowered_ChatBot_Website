@@ -1,0 +1,13 @@
+{
+  "name": "agro-ai",
+  "private": true,
+  "description": "Agro-AI: Landing page + RAG chatbot with auth and admin",
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix Agro-Assistant"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

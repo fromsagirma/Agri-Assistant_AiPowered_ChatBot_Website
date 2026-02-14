@@ -1,0 +1,77 @@
+.header {
+  padding: 1.5rem 0;
+  background: linear-gradient(135deg, #304865 0%, #1978d6 40%, #0952f0 100%);
+}
+
+.header-inner {
+  width: 80%;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Brand */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.logo-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #2e7d32;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-circle img {
+  width: 26px;
+  height: 26px;
+  /* border-radius: 60%; */
+}
+
+.brand-text {
+  color: #ffffff;
+  font-weight: bold;
+  font-size: 1.1rem;
+}
+
+/* Buttons */
+.nav .btn {
+  margin-left: 1rem;
+  padding: 0.6rem 1.3rem;
+  text-decoration: none;
+  border-radius: 10px;
+  font-weight: bold;
+}
+
+.btn.primary {
+  background: #2e7d32;
+  color: #ffffff;
+}
+
+.btn.secondary {
+  border: 2px solid #2e7d32;
+  color: #ffffff;
+  background: transparent;
+}
+
+/* Fade animation */
+.fade-in {
+  animation: fadeInDown 0.8s ease-out;
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

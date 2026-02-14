@@ -1,0 +1,49 @@
+.features {
+  padding: 4rem 0;
+}
+
+.features-inner {
+  width: 80%;
+  margin: 0 auto;
+
+  display: grid;
+  grid-template-columns: 1fr; /* mobile first */
+  gap: 1.5rem;
+}
+
+.feature-card {
+  background: rgba(20, 27, 38, 0.7);
+  padding: 2rem;
+  border-radius: 16px;
+  text-align: center;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.feature-card h3 {
+  margin: 1rem 0 0.5rem;
+}
+
+.feature-card p {
+  color: #b8c4d6;
+}
+
+/* Simple icon box placeholder */
+.icon-box {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto;
+  border-radius: 10px;
+  background: rgba(30, 42, 58, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Desktop */
+@media (min-width: 768px) {
+  .features-inner {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
