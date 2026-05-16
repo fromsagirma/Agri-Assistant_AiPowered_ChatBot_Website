@@ -14,17 +14,28 @@ export async function extractTextFromFile(filePath, originalName = "") {
   const isPdf = name.toLowerCase().endsWith(".pdf");
 
   if (isPdf) {
-    // Use pdf-parse 1.x (simple function API). For 2.x use: npm install pdf-parse@1.1.1
     const pdfParse = require("pdf-parse");
     const parse = typeof pdfParse === "function" ? pdfParse : (pdfParse?.default ?? pdfParse);
     if (typeof parse !== "function") {
-      throw new Error(
-        "PDF parsing failed: unexpected pdf-parse export. Install the classic version: npm install pdf-parse@1.1.1"
-      );
+      throw new Error("PDF parsing failed: unexpected pdf-parse export.");
     }
-    const data = await parse(dataBuffer);
-    return (data?.text && String(data.text).trim()) || "";
+    
+    const pages = [];
+    function render_page(pageData) {
+      let render_options = { normalizeWhitespace: false, disableCombineTextItems: false };
+      return pageData.getTextContent(render_options).then(function(textContent) {
+        let text = '';
+        for (let item of textContent.items) {
+            text += item.str + " ";
+        }
+        pages.push({ page: pageData.pageIndex + 1, text: text });
+        return text;
+      });
+    }
+    
+    await parse(dataBuffer, { pagerender: render_page });
+    return pages;
   }
 
-  return dataBuffer.toString("utf-8").trim();
+  return [{ page: 1, text: dataBuffer.toString("utf-8").trim() }];
 }

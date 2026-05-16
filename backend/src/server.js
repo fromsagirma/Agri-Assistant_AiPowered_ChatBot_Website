@@ -5,46 +5,63 @@ import cors from "cors";
 import passport from "passport";
 
 import "./config/passport.js";
-import authRoutes from "./routes/auth.routes.js";
-import chatRoutes from "./routes/chat.routes.js";
+import authRoutes  from "./routes/auth.routes.js";
+import chatRoutes  from "./routes/chat.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import { seedAdmin } from "./utils/seedAdmin.js";
 
 const app = express();
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || "http://localhost:5173",
+  origin:      process.env.CLIENT_URL || "http://localhost:5173",
   credentials: true,
 }));
 
-app.use(express.json()); // ❗ REQUIRED or req.body will be undefined
+app.use(express.json());
 app.use(passport.initialize());
+
+const maskedUri = (process.env.MONGO_URI || "").replace(/:([^@]+)@/, ":****@");
+console.log(`[Server] Connecting to MongoDB: ${maskedUri}`);
 
 mongoose
   .connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB connected"))
+  .then(async () => {
+    console.log("✅ MongoDB connected");
+    await seedAdmin();
+  })
   .catch((err) => console.error("❌ Mongo error:", err));
 
-app.get("/", (req, res) => {
-  res.send("🚀 Agro-AI Backend is running!");
-});
+app.get("/", (_req, res) => res.send("🚀 Agro-AI Backend is running!"));
 
-app.use("/api/auth", authRoutes);
-app.use("/api/chat", chatRoutes);
+app.use("/api/auth",  authRoutes);
+app.use("/api/chat",  chatRoutes);
 app.use("/api/admin", adminRoutes);
 
-const PORT = process.env.PORT || 5000;
+// Global error handler
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  console.error("Unhandled error:", err?.message || err);
+  res.status(500).json({ error: "Something went wrong. Please try again." });
+});
+
+const PORT       = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
 app.listen(PORT, () => {
-  const hasGemini = !!(process.env.GEMINI_API_KEY || "").trim();
+  const hasGemini    = !!(process.env.GEMINI_API_KEY || "").trim();
+
   console.log("");
-  console.log("  Agro-AI stack (backend + frontend integrated)");
+  console.log("  Agro-AI stack — backend ready");
   console.log("  ─────────────────────────────────────────────");
-  console.log(`  ✅ Backend API:     http://localhost:${PORT}`);
-  console.log(`  ✅ Frontend (Agro-Assistant): ${CLIENT_URL}`);
-  console.log(`  ${hasGemini ? "✅" : "⚠️"} GEMINI_API_KEY: ${hasGemini ? "set (RAG + chat)" : "not set — add to backend/.env for chat & document RAG"}`);
+  console.log(`  ✅ Backend API:        http://localhost:${PORT}`);
+  console.log(`  ✅ Frontend:           ${CLIENT_URL}`);
+  console.log(`  ${hasGemini    ? "✅" : "❌"} GEMINI_API_KEY:     ${hasGemini    ? "set  (Gemini chat + embeddings)"  : "MISSING — add to backend/.env"}`);
   console.log("  ─────────────────────────────────────────────");
-  console.log("  Open the app: run \"npm run dev\" in Agro-Assistant, then open the Frontend URL above.");
-  console.log("  Or from project root run \"npm run dev\" to start both.");
+  console.log("  Auth Routes:");
+  console.log(`   - GET  /api/auth/google`);
+  console.log(`   - GET  /api/auth/google/callback`);
+  console.log("  ─────────────────────────────────────────────");
+  console.log("  Run \"npm run dev\" in Agro-Assistant to start the frontend.");
   console.log("");
 });
+

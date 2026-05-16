@@ -12,12 +12,12 @@
 }
 
 .feature-card {
-  background: rgba(20, 27, 38, 0.7);
+  background: var(--feature-card-bg);
   padding: 2rem;
   border-radius: 16px;
   text-align: center;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  border: 1px solid var(--feature-card-border);
   backdrop-filter: blur(8px);
 }
 
@@ -26,7 +26,7 @@
 }
 
 .feature-card p {
-  color: #b8c4d6;
+  color: var(--text-secondary);
 }
 
 /* Simple icon box placeholder */
@@ -35,7 +35,7 @@
   height: 48px;
   margin: 0 auto;
   border-radius: 10px;
-  background: rgba(30, 42, 58, 0.8);
+  background: var(--icon-bg);
   display: flex;
   align-items: center;
   justify-content: center;

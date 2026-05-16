@@ -1,0 +1,9 @@
+# Query: embedding.service.js
+# ContextLines: 1
+
+1 result - 1 file
+
+backend\src\routes\admin.routes.js:
+  4  import { loadPdfText } from "../utils/pdfLoader.js";
+  5: import { addDocuments } from "../services/embeddingservice.js";
+  6  

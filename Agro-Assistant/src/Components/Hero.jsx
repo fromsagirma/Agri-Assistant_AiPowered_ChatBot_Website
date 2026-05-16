@@ -16,8 +16,9 @@ const Hero = () => {
         <h1 className="hero-title">Agro Assistant</h1>
 
         <p className="hero-text">
-          AI-powered assistant for agriculture. Ask questions about our services,
-          crops, and best practices—powered by RAG and your knowledge base.
+          RAG-powered agricultural intelligence. Query your knowledge base, get
+          grounded answers from your documents, and leverage Gemini AI for crops,
+          best practices, and scalable insights—all in one assistant.
         </p>
         <div className="hero-buttons">
           {!user && (

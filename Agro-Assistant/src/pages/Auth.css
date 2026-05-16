@@ -93,6 +93,35 @@
   opacity: 0.85;
 }
 
+.google-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 12px;
+  cursor: pointer;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #3c4043;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.google-btn:hover {
+  background: #e8f5e9;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.auth-google-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-right: 0.25rem;
+}
+
 .fade-in {
   animation: authFadeIn 0.4s ease-out;
 }

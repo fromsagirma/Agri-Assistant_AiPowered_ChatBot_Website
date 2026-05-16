@@ -135,5 +135,38 @@ if (!(process.env.GEMINI_API_KEY || "").trim()) {
 }
 
 if (!(process.env.GEMINI_API_KEY || "").trim()) {
-  console.warn("⚠️ GEMINI_API_KEY missing in backend/.env — chat and RAG need it.");
+  console.warn("⚠️  GEMINI_API_KEY missing in backend/.env — semantic RAG embeddings will use keyword fallback.");
+}
+
+
+
+// Ensure Facebook OAuth vars are loaded from backend/.env (same file as GEMINI)
+function readEnvValue(content, key) {
+  const lines = content.split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim().replace(/^\uFEFF/, "");
+    if (trimmed.startsWith("#")) continue;
+    if (!trimmed.startsWith(key)) continue;
+    const afterKey = trimmed.slice(key.length).replace(/^\s*=\s*/, "");
+    const value = afterKey.split("#")[0].replace(/\r/g, "").trim().replace(/^["']|["']$/g, "");
+    if (value.length > 0) return value;
+  }
+  return null;
+}
+for (const tryPath of [envPathFromFile, envPathFromCwd].filter(p => fs.existsSync(p))) {
+  try {
+    let buf = fs.readFileSync(tryPath);
+    let content = buf.toString("utf8");
+    if (content.indexOf("FACEBOOK") === -1 && content.indexOf("FB_APP") === -1) content = buf.toString("utf16le");
+    content = content.replace(/^\uFEFF/, "");
+    if (!(process.env.FACEBOOK_APP_ID || process.env.FB_APP_ID || "").trim()) {
+      const v = readEnvValue(content, "FACEBOOK_APP_ID") || readEnvValue(content, "FB_APP_ID");
+      if (v) process.env.FACEBOOK_APP_ID = v;
+    }
+    if (!(process.env.FACEBOOK_APP_SECRET || process.env.FB_APP_SECRET || "").trim()) {
+      const v = readEnvValue(content, "FACEBOOK_APP_SECRET") || readEnvValue(content, "FB_APP_SECRET");
+      if (v) process.env.FACEBOOK_APP_SECRET = v;
+    }
+    if ((process.env.FACEBOOK_APP_ID || process.env.FB_APP_ID || "").trim()) break;
+  } catch (_) {}
 }

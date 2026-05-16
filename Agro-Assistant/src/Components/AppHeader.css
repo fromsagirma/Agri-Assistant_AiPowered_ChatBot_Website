@@ -1,11 +1,12 @@
 .app-header {
-  background: rgba(8, 12, 18, 0.92);
+  background: var(--header-bg);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-color);
   padding: 0.6rem 0;
   position: sticky;
   top: 0;
   z-index: 100;
+  transition: background 0.3s ease, border-color 0.3s ease;
 }
 
 .app-header-inner {
@@ -22,7 +23,7 @@
   align-items: center;
   gap: 0.5rem;
   text-decoration: none;
-  color: #fff;
+  color: var(--text-primary);
   font-weight: 600;
   font-size: 0.95rem;
 }
@@ -44,28 +45,44 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: #cfd8e3;
+  color: var(--nav-link-color);
   text-decoration: none;
   font-size: 0.95rem;
   padding: 0.4rem 0.75rem;
   border-radius: 8px;
   transition: background 0.2s, color 0.2s;
-}
-
-.app-header-link:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-}
-
-.app-header-btn {
   background: none;
   border: none;
   cursor: pointer;
   font: inherit;
 }
 
+.app-header-link:hover {
+  background: rgba(127, 127, 127, 0.1);
+  color: var(--nav-link-hover);
+}
+
+.app-header-theme-btn {
+  padding: 0.5rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-header-btn {
+  background: rgba(255, 68, 68, 0.1);
+  color: #ff4444;
+}
+
+.app-header-btn:hover {
+  background: #ff4444;
+  color: #fff;
+}
+
 .app-header-icon {
-  width: 1rem;
-  height: 1rem;
+  width: 1.1rem;
+  height: 1.1rem;
   flex-shrink: 0;
 }
+

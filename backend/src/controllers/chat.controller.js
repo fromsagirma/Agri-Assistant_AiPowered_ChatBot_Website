@@ -3,146 +3,275 @@ import ChatHistory from "../models/ChatHistory.js";
 import { createEmbedding } from "../utils/embeddings.js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const CHAT_MODEL = "gemini-2.5-flash";
-function getGenAI() {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return null;
-  return new GoogleGenerativeAI(key);
-}
-
+// ─── Cosine similarity helper ────────────────────────────────────────────────
 function cosineSim(a, b) {
   let dot = 0, normA = 0, normB = 0;
   for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
+    dot   += a[i] * b[i];
     normA += a[i] ** 2;
     normB += b[i] ** 2;
   }
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom === 0 ? 0 : dot / denom;
 }
 
+// ─── Shared RAG retrieval (used by both chat and streamChat) ─────────────────
+async function retrieveContext(message) {
+  console.log("=== RAG PIPELINE START ===");
+  console.log("1. Incoming Message:", message);
+  const allChunks      = await KnowledgeChunk.find().lean();
+  console.log(`2. Total Chunks in DB: ${allChunks.length}`);
+  const withEmbedding    = allChunks.filter((c) => c.embedding?.length > 0);
+  const withoutEmbedding = allChunks.filter((c) => !c.embedding?.length);
+
+  let topChunks = [];
+
+  // ── Semantic retrieval (embedding-based) ────────────────────────────────
+  if (withEmbedding.length > 0) {
+    let queryEmbedding;
+    try {
+      console.log("3. Generating embedding for user message...");
+      queryEmbedding = await createEmbedding(message);
+      console.log("   ✅ Embedding generated successfully.");
+    } catch (embErr) {
+      console.error("   ❌ Embedding unavailable; falling back to keyword search. Full error:");
+      console.error(embErr);
+    }
+
+    if (queryEmbedding) {
+      console.log("4. Calculating cosine similarity...");
+      const scored = withEmbedding.map((c) => ({
+        chunk: c,
+        score: cosineSim(queryEmbedding, c.embedding),
+      }));
+      // Filter by similarity threshold
+      const filtered = scored.filter(c => c.score >= 0.72);
+      filtered.sort((a, b) => b.score - a.score);
+      
+      console.log(`   Found ${filtered.length} chunks above 0.72 threshold.`);
+      if (filtered.length > 0) {
+        console.log("   Top match score:", filtered[0].score);
+      }
+      
+      topChunks = filtered.slice(0, 4).map((c) => `[Source: ${c.chunk.source || "Unknown"}, Page: ${c.chunk.pageNumber || 1}]\n${c.chunk.content}`);
+    }
+  } else {
+    console.log("3. No embedded chunks found in DB. Falling back to keyword search directly.");
+  }
+
+  // ── Keyword fallback ─────────────────────────────────────────────────────
+  if (topChunks.length === 0) {
+    console.log("5. Executing keyword search fallback...");
+    const pool  = withoutEmbedding.length > 0 ? withoutEmbedding : withEmbedding;
+    const words = message.toLowerCase().split(/\s+/).filter(Boolean);
+
+    topChunks = pool
+      .map((c) => ({
+        ...c,
+        score: words.filter((w) => (c.content || "").toLowerCase().includes(w)).length,
+      }))
+      .filter((c) => c.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((c) => `[Source: ${c.source || "Unknown"}, Page: ${c.pageNumber || 1}]\n${c.content}`);
+    
+    console.log(`   Found ${topChunks.length} chunks via keyword match.`);
+  }
+
+  let context = topChunks.length > 0
+    ? topChunks.join("\n\n")
+    : "";
+
+  console.log("6. Final Context Length (chars):", context.length);
+  return context;
+}
+
+// ─── Build the Gemini messages payload ───────────────────────────────────────
+function buildMessages(context, message) {
+  if (!context) {
+    return [
+      {
+        role: "system",
+        content: "You are a strict agricultural AI assistant. You can ONLY answer questions if you have context. Currently, there is no context found.",
+      },
+      {
+        role: "user",
+        content: message
+      }
+    ];
+  }
+
+  return [
+    {
+      role: "system",
+      content: `You are a strict agricultural AI assistant. Your ONLY source of information is the context provided below.
+If the context does not contain enough information to answer the question accurately, YOU MUST reply with EXACTLY: "I can only answer questions related to the uploaded agricultural documents."
+Do not hallucinate answers. If you answer using the context, you MUST include a citation at the end of your answer in the format: (Source: [Source Name], Page [Page Number]). You can combine citations if multiple sources were used.
+
+Context:
+${context}`
+    },
+    {
+      role: "user",
+      content: message
+    }
+  ];
+}
+
+// ─── POST /api/chat — standard (non-streaming) ───────────────────────────────
 export const chat = async (req, res) => {
   try {
     const { message } = req.body;
-    if (!message) return res.status(400).json({ error: "No message provided" });
+    if (!message || !message.trim())
+      return res.status(400).json({ error: "No message provided" });
 
-    const allChunks = await KnowledgeChunk.find().lean();
-    const withEmbedding = allChunks.filter((c) => c.embedding && c.embedding.length > 0);
-    const withoutEmbedding = allChunks.filter((c) => !c.embedding || c.embedding.length === 0);
-
-    let topChunks = [];
-    if (withEmbedding.length > 0) {
-      let queryEmbedding;
-      try {
-        queryEmbedding = await createEmbedding(message);
-      } catch (embErr) {
-        const msg = (embErr?.message || "").toLowerCase();
-        const isQuota = embErr?.status === 429 || embErr?.response?.status === 429 || embErr?.message?.includes("429") || msg.includes("quota") || msg.includes("resource exhausted");
-        const isNoApiKey = msg.includes("gemini_api_key") || msg.includes("gemini api key") || msg.includes("not set");
-        const isEmbedModel404 = embErr?.status === 404 || embErr?.response?.status === 404 || msg.includes("404") || msg.includes("not found") || msg.includes("embedcontent");
-        const useKeywordFallback = (isQuota || isNoApiKey || isEmbedModel404) && (withoutEmbedding.length > 0 || withEmbedding.length > 0);
-        if (useKeywordFallback) {
-          const allForKeyword = withoutEmbedding.length > 0 ? withoutEmbedding : withEmbedding;
-          const words = message.toLowerCase().split(/\s+/).filter(Boolean);
-          topChunks = allForKeyword
-            .map((c) => ({ ...c, score: words.filter((w) => (c.content || "").toLowerCase().includes(w)).length }))
-            .filter((c) => c.score > 0)
-            .sort((a, b) => b.score - a.score)
-            .slice(0, 5)
-            .map((c) => c.content);
-          if (topChunks.length === 0) topChunks = allForKeyword.slice(0, 3).map((c) => c.content);
-        } else if (!isNoApiKey && !isEmbedModel404) {
-          throw embErr;
-        }
-      }
-      if (topChunks.length === 0 && queryEmbedding) {
-        const scored = withEmbedding.map((c) => ({ chunk: c, score: cosineSim(queryEmbedding, c.embedding) }));
-        scored.sort((a, b) => b.score - a.score);
-        topChunks = scored.slice(0, 3).map((c) => c.chunk.content);
-      }
+    const context  = await retrieveContext(message.trim());
+    if (!context) {
+      console.log("=== RAG END: No context found, returning restriction message ===");
+      return res.json({ answer: "I can only answer questions related to the uploaded agricultural documents." });
     }
-    if (topChunks.length === 0 && withoutEmbedding.length > 0) {
-      const words = message.toLowerCase().split(/\s+/).filter(Boolean);
-      topChunks = withoutEmbedding
-        .map((c) => ({ ...c, score: words.filter((w) => c.content.toLowerCase().includes(w)).length }))
-        .filter((c) => c.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 5)
-        .map((c) => c.content);
-      if (topChunks.length === 0) topChunks = withoutEmbedding.slice(0, 3).map((c) => c.content);
+    
+    const messages = buildMessages(context, message.trim());
+    let answer = "";
+
+    const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
+    if (!geminiKey) {
+      console.error("❌ Chat Route: GEMINI_API_KEY is missing from environment variables.");
+      return res.status(503).json({ error: "The AI service is temporarily unavailable. Please try again later." });
     }
 
-    let context = topChunks.length > 0 ? topChunks.join("\n\n") : "(No documents in knowledge base yet.)";
-    const MAX_CONTEXT_LEN = 2400;
-    if (context.length > MAX_CONTEXT_LEN) context = context.slice(0, MAX_CONTEXT_LEN) + "...";
-
-    const prompt = `You are an agriculture expert. Use the context below when relevant. If it doesn't help, say so and give brief agriculture tips.
-
-Context:
-${context}
-
-Question: ${message}
-
-Answer:`;
-
-    const genAI = getGenAI();
-    if (!genAI) return res.status(503).json({ error: "GEMINI_API_KEY is not set in .env." });
-    const model = genAI.getGenerativeModel({
-      model: CHAT_MODEL,
-      generationConfig: { maxOutputTokens: 1024, temperature: 0.4 },
-    });
-    let answer = "I couldn't generate a response.";
     try {
+      console.log("7. Initializing Gemini standard completion...");
+      const genAI = new GoogleGenerativeAI(geminiKey);
+      const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+      const prompt = messages.map(m => `${m.role.toUpperCase()}: ${m.content}`).join("\n\n");
+      console.log("8. Executing Gemini generateContent...");
+      
       const result = await model.generateContent(prompt);
-      try {
-        answer = result?.response?.text?.() ?? answer;
-      } catch (textErr) {
-        if (result?.response?.promptFeedback?.blockReason) {
-          answer = "I can't respond to that. Please ask something related to agriculture or your documents.";
-        } else {
-          throw textErr;
-        }
-      }
-    } catch (genErr) {
-      const msg = String(genErr?.message || "");
-      if (msg.includes("blocked") || msg.includes("safety") || msg.includes("SAFETY")) {
-        answer = "I can't respond to that. Please ask something related to agriculture or your documents.";
-      } else {
-        throw genErr;
-      }
+      answer = result.response.text() || "I couldn't generate a response.";
+      console.log("   ✅ Gemini response received successfully.");
+    } catch (geminiErr) {
+      console.error("❌ Gemini API failed in standard chat. Stack trace:");
+      console.error(geminiErr);
+      return res.status(503).json({ error: "The AI service is temporarily unavailable. Please try again later." });
     }
 
-    // Only save history when user is present (e.g. verifyToken sets req.user)
     const userId = req.user?.id;
-    if (userId) {
-      await ChatHistory.create({
-        user: userId,
-        question: message,
-        answer,
-      });
+    if (userId && answer) {
+      await ChatHistory.create({ user: userId, question: message.trim(), answer });
     }
 
-    res.json({ answer });
+    return res.json({ answer });
   } catch (err) {
+    console.error("❌ chat route error. Stack trace:");
     console.error(err);
-    const isQuota = err?.status === 429 || err?.response?.status === 429 || err?.message?.includes("429") || String(err?.message || "").toLowerCase().includes("quota") || String(err?.message || "").toLowerCase().includes("resource exhausted");
-    const error = isQuota
-      ? "Gemini API quota exceeded. Check usage: https://ai.google.dev/"
-      : (err?.message || "Failed to process chat");
-    res.status(500).json({ error });
+    return res.status(500).json({ error: "The AI service is temporarily unavailable. Please try again later." });
   }
 };
 
+// ─── POST /api/chat/stream — SSE streaming ───────────────────────────────────
+export const streamChat = async (req, res) => {
+  try {
+    console.log("=== STREAM REQUEST INCOMING ===");
+    const { message } = req.body;
+    if (!message || !message.trim()) {
+      console.warn("❌ Request rejected: empty message.");
+      return res.status(400).json({ error: "No message provided" });
+    }
+
+    const context  = await retrieveContext(message.trim());
+    
+    res.setHeader("Content-Type",  "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection",    "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+
+    if (!context) {
+      console.log("=== RAG END: No context found, sending restriction message directly ===");
+      res.write(`data: ${JSON.stringify({ delta: "I can only answer questions related to the uploaded agricultural documents." })}\n\n`);
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+      return;
+    }
+    
+    const messages = buildMessages(context, message.trim());
+    let fullAnswer = "";
+
+    const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
+    if (!geminiKey) {
+      console.error("❌ Stream Route: GEMINI_API_KEY is missing from environment variables.");
+      res.write(`data: ${JSON.stringify({ error: "The AI service is temporarily unavailable. Please try again later." })}\n\n`);
+      res.end();
+      return;
+    }
+
+    try {
+      console.log("7. Initializing Gemini streaming completion...");
+      const genAI = new GoogleGenerativeAI(geminiKey);
+      const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+      const prompt = messages.map(m => `${m.role.toUpperCase()}: ${m.content}`).join("\n\n");
+      
+      console.log("8. Executing Gemini generateContentStream...");
+      const resultStream = await model.generateContentStream(prompt);
+      
+      let chunkCount = 0;
+      for await (const chunk of resultStream.stream) {
+        chunkCount++;
+        const chunkText = chunk.text();
+        if (chunkText) {
+          fullAnswer += chunkText;
+          res.write(`data: ${JSON.stringify({ delta: chunkText })}\n\n`);
+        }
+      }
+      console.log(`   ✅ Stream finished processing ${chunkCount} chunks.`);
+    } catch (geminiErr) {
+      console.error("❌ Gemini stream API failed. Stack trace:");
+      console.error(geminiErr);
+      res.write(`data: ${JSON.stringify({ error: "The AI service is temporarily unavailable. Please try again later." })}\n\n`);
+      res.end();
+      return;
+    }
+
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end();
+
+    const userId = req.user?.id;
+    if (userId && fullAnswer) {
+      await ChatHistory.create({
+        user:     userId,
+        question: message.trim(),
+        answer:   fullAnswer,
+      }).catch((e) => {
+        console.error("❌ History save error. Stack trace:");
+        console.error(e);
+      });
+    }
+    console.log("=== STREAM REQUEST COMPLETED SUCCESSFULLY ===");
+  } catch (err) {
+    console.error("❌ streamChat wrapper error. Stack trace:");
+    console.error(err);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: "The AI service is temporarily unavailable. Please try again later." });
+    }
+    res.write(`data: ${JSON.stringify({ error: "The AI service is temporarily unavailable. Please try again later." })}\n\n`);
+    res.end();
+  }
+};
+
+// ─── GET /api/chat/history ───────────────────────────────────────────────────
 export const getHistory = async (req, res) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ error: "User not identified" });
+
     const list = await ChatHistory.find({ user: userId })
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
-    res.json(list);
+
+    return res.json(list);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to fetch chat history" });
+    console.error("❌ getHistory error:", err);
+    return res.status(500).json({ error: "Failed to fetch chat history" });
   }
 };

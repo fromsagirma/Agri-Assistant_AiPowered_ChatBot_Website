@@ -12,7 +12,7 @@ export default function OAuthSuccess() {
     const token = searchParams.get("token");
 
     if (!token) {
-      navigate("/signin");
+      navigate("/signin?error=signin-failed");
       return;
     }
 
@@ -20,18 +20,17 @@ export default function OAuthSuccess() {
       try {
         localStorage.setItem("token", token);
 
-        // Fetch user profile
         const { data } = await API.get("/auth/me", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
 
-        setUser(data.user);
+        setUser(data?.user);
         navigate("/");
-      } catch (err) {
-        console.error("OAuth success error:", err);
-        navigate("/signin");
+      } catch {
+        try {
+          localStorage.removeItem("token");
+        } catch {}
+        navigate("/signin?error=signin-failed");
       }
     };
 

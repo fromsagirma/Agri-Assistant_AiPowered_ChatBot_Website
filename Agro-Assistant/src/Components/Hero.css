@@ -1,6 +1,6 @@
 .hero {
   padding: 4rem 0;
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .hero-inner {
@@ -41,14 +41,19 @@
 .hero-title {
   font-size: 2.2rem;
   margin-bottom: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--hero-title-color);
 }
 
-/* Text */
+/* Text – larger, technical, attractive */
 .hero-text {
-  font-size: 1.05rem;
-  line-height: 1.6;
-  color: #cfd8e3;
-  max-width: 700px;
+  font-size: 1.2rem;
+  line-height: 1.7;
+  color: var(--hero-text-color);
+  max-width: 720px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
 /* Content */
 .hero-content h1 {
@@ -57,7 +62,7 @@
 }
 
 .hero-content p {
-  color: #cfd8e3;
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 
@@ -78,19 +83,19 @@
 
 /* Button styles - accent on blue-black theme */
 .hero-buttons .primary {
-  background: linear-gradient(180deg, #1e3a5f 0%, #2a4a73 100%);
+  background: var(--primary-gradient);
   color: #ffffff;
-  box-shadow: 0 2px 12px rgba(30, 58, 95, 0.4);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
 }
 
 .hero-buttons .secondary {
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  color: #ffffff;
+  border: 2px solid var(--primary-color);
+  color: var(--primary-color);
   background: transparent;
 }
 
 .hero-buttons .secondary:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--icon-bg);
 }
 
 /* Fade-in animation */
@@ -122,6 +127,6 @@
   }
 
   .hero-text {
-    font-size: 1.1rem;
+    font-size: 1.35rem;
   }
 }

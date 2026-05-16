@@ -21,19 +21,19 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
-/** Returns a user-friendly message for auth/API errors (e.g. connection refused). */
+/** Returns a user-friendly message for auth/API errors. */
 export function getAuthErrorMessage(err) {
   if (!err.response) {
-    const msg = err.message || "";
-    if (msg.includes("Network Error") || err.code === "ERR_NETWORK" || err.code === "ERR_CONNECTION_REFUSED") {
-      return "Cannot reach server. Start the backend: in the 'backend' folder run: npm run dev";
+    const msg = (err.message || "").toLowerCase();
+    if (msg.includes("network") || err.code === "ERR_NETWORK" || err.code === "ERR_CONNECTION_REFUSED") {
+      return "We can't reach the server. Please check that the app is running and try again.";
     }
     if (msg.includes("timeout") || err.code === "ECONNABORTED") {
-      return "Request timed out. Is the backend running?";
+      return "The request took too long. Please try again.";
     }
-    return "Connection problem. Make sure the backend is running (npm run dev in backend folder).";
+    return "Something went wrong. Please try again.";
   }
-  return err.response?.data?.error || "Something went wrong.";
+  return err.response?.data?.error || "Something went wrong. Please try again.";
 }
 
 export default API;
